@@ -93,7 +93,10 @@
 <script>
 (function () {
   var REFRESH_MS = 5 * 60 * 1000;
-  var MN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  // Hanya dipakai saat halaman di-host di GitHub Pages (di luar Apps Script).
+  // Isi dengan URL aplikasi web Apps Script, misalnya https://script.google.com/macros/s/.../exec
+  var API_URL = 'https://script.google.com/macros/s/AKfycbxuiwlG5dRYW-sugPuLi_8w9lc10N2NTjw0Gz0y5wc__Ot5oymX-k-F7Ut1t8vT5xC5/exec';
+  var MN =['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
   var LOCS = ['Pantai Bama', 'Savana Bekol', 'Jalur Batangan s/d Bama'];
   var SHORT = { 'Pantai Bama': 'Pantai Bama', 'Savana Bekol': 'Savana Bekol', 'Jalur Batangan s/d Bama': 'Jalur Batangan' };
   var COL = { 'Pantai Bama': '#2dd4bf', 'Savana Bekol': '#a3e635', 'Jalur Batangan s/d Bama': '#60a5fa' };
@@ -263,7 +266,8 @@
 
   // ---- Ambil data dari Apps Script (code.gs) ----
   function onData(res) {
-    rawRows = (res.rows || []).filter(function (r) { return r.date && r.loc && isFinite(r.kg); });
+    if (res && res.error) { onError({ message: res.error }); return; }
+    rawRows =(res.rows || []).filter(function (r) { return r.date && r.loc && isFinite(r.kg); });
     loadError = null;
     if (res.logo) { var img = $('logo'); img.src = res.logo; img.style.display = 'block'; }
     render();
@@ -274,7 +278,20 @@
     render();
   }
   function load() {
-    google.script.run.withSuccessHandler(onData).withFailureHandler(onError).getData();
+    // Di dalam Apps Script: ambil data lewat google.script.run
+    if (window.google && google.script && google.script.run) {
+      google.script.run.withSuccessHandler(onData).withFailureHandler(onError).getData();
+      return;
+    }
+    // Di GitHub Pages: ambil data dari URL Apps Script (format JSON)
+    if (!API_URL || API_URL.indexOf('GANTI_') === 0) {
+      onError({ message: 'API_URL belum diisi' });
+      return;
+    }
+    fetch(API_URL + (API_URL.indexOf('?') >= 0 ? '&' : '?') + 'format=json', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(onData)
+      .catch(onError);
   }
 
   $('excl').addEventListener('change', render);
