@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitoring Sampah Harian – Taman Nasional Baluran</title>
+<style>
+  :root { --bg1:#17463d; --bg2:#0b1f1c; --bg3:#081513; --ink:#e6f0ea; --mute:#8fb3a6; --soft:#cfe6dc; --accent:#2dd4bf; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg3); color: var(--ink); font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 48px; }
+  .page { background: radial-gradient(1100px 520px at 8% -12%, var(--bg1) 0%, var(--bg2) 48%, var(--bg3) 100%); border-radius: 22px; padding: 28px; position: relative; }
+  .logo { width: 340px; height: auto; display: none; margin: 0 0 18px; max-width: 100%; }
+  .hd { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 14px; margin-bottom: 6px; }
+  .eyebrow { font-size: 11px; letter-spacing: .16em; color: #5eead4; text-transform: uppercase; }
+  h1 { font-size: 26px; margin: 4px 0 2px; letter-spacing: -.02em; font-weight: 700; }
+  .sub { color: var(--mute); font-size: 13px; }
+  .ctrl { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--soft); cursor: pointer; user-select: none; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); padding: 8px 12px; border-radius: 999px; }
+  .ctrl input { accent-color: var(--accent); }
+  .card { background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.07); border-radius: 18px; padding: 18px 18px 14px; margin: 14px 0; }
+  .card h2 { font-size: 13px; margin: 0 0 12px; font-weight: 600; color: var(--soft); }
+  .two { display: grid; grid-template-columns: 1.6fr 1fr; gap: 14px; }
+  @media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
+  svg { width: 100%; display: block; overflow: visible; }
+  .axis text { fill: var(--mute); font-size: 11px; }
+  .axis line, .axis path { stroke: rgba(255,255,255,.08); }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--soft); margin-bottom: 8px; }
+  .legend i, .lr i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .lr { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.06); color: var(--soft); }
+  .lr b { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .scroll { max-height: 340px; overflow: auto; border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid rgba(255,255,255,.06); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { position: sticky; top: 0; background: #0d2723; color: var(--mute); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  tr.hl td { color: #fbbf24; }
+  tr.zero td { color: #4b6b63; }
+  .note { font-size: 12px; color: var(--mute); line-height: 1.7; margin-top: 6px; }
+  .status { font-size: 12px; color: var(--mute); margin-top: 4px; }
+  .status.err { color: #fca5a5; }
+  .tip { position: fixed; pointer-events: none; background: #0e2a25; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; padding: 9px 11px; font-size: 12px; color: var(--ink); opacity: 0; transition: opacity .12s; box-shadow: 0 12px 32px rgba(0,0,0,.45); z-index: 5; white-space: nowrap; }
+  .tip div + div { color: var(--mute); margin-top: 2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="page">
+    <img class="logo" id="logo" alt="Taman Nasional Baluran">
+    <div class="hd">
+      <div>
+        <div class="eyebrow">Monitoring Sampah Harian</div>
+        <h1>Taman Nasional Baluran</h1>
+        <div class="sub" id="period">Memuat data…</div>
+        <div class="status" id="status"></div>
+      </div>
+      <label class="ctrl"><input type="checkbox" id="excl"> Tanpa kegiatan bersih pantai 5 Des</label>
+    </div>
+
+    <div class="card">
+      <h2>Jumlah sampah per hari (kg)</h2>
+      <div class="legend" id="leg"></div>
+      <div id="daily"></div>
+    </div>
+
+    <div class="two">
+      <div class="card">
+        <h2>Total per bulan (kg)</h2>
+        <div id="monthly"></div>
+      </div>
+      <div class="card">
+        <h2>Komposisi per lokasi</h2>
+        <div id="donut"></div>
+        <div id="locs"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Total per tahun (kg)</h2>
+      <div id="yearly"></div>
+    </div>
+
+    <div class="card">
+      <h2>Rekap harian</h2>
+      <div class="scroll" id="tbl"></div>
+    </div>
+
+    <div class="note">Data dibaca langsung dari Google Sheet "Form Responses 1" dan diperbarui setiap 5 menit selama halaman terbuka. Pada 5 Des 2026 tercatat 388,93 kg dari kegiatan bersih Pantai Bama; centang “Tanpa kegiatan bersih pantai 5 Des” untuk melihat tren rutin. Hari tanpa entri tidak ditampilkan.</div>
+  </div>
+</div>
+<div class="tip" id="tip"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script>
+(function () {
+  var REFRESH_MS = 5 * 60 * 1000;
+  var MN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  var LOCS = ['Pantai Bama', 'Savana Bekol', 'Jalur Batangan s/d Bama'];
+  var SHORT = { 'Pantai Bama': 'Pantai Bama', 'Savana Bekol': 'Savana Bekol', 'Jalur Batangan s/d Bama': 'Jalur Batangan' };
+  var COL = { 'Pantai Bama': '#2dd4bf', 'Savana Bekol': '#a3e635', 'Jalur Batangan s/d Bama': '#60a5fa' };
+  var EVENT = '2026-12-05';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var fk = function (n, d) { var v = d == null ? 1 : d; return Number(n).toLocaleString('id-ID', { minimumFractionDigits: v, maximumFractionDigits: v }); };
+  var dl = function (iso) { var p = iso.split('-'); return (+p[2]) + ' ' + MN[+p[1] - 1] + ' ' + p[0]; };
+  var mlabel = function (k) { return MN[+k.slice(5) - 1] + ' ' + k.slice(0, 4); };
+
+  var rawRows = null, loadError = null;
+
+  function setStatus(msg, isErr) {
+    var s = $('status'); s.textContent = msg || ''; s.className = 'status' + (isErr ? ' err' : '');
+  }
+
+  function tip(e, lines) {
+    var t = $('tip');
+    t.replaceChildren.apply(t, lines.map(function (s, i) {
+      var d = document.createElement('div'); d.textContent = s; if (i === 0) d.style.color = '#e6f0ea'; return d;
+    }));
+    t.style.left = (e.clientX + 14) + 'px';
+    t.style.top = (e.clientY + 14) + 'px';
+    t.style.opacity = 1;
+  }
+  function hide() { $('tip').style.opacity = 0; }
+
+  function render() {
+    if (loadError) { $('period').textContent = 'Data belum bisa dimuat'; setStatus(loadError, true); return; }
+    if (!rawRows) { $('period').textContent = 'Memuat data…'; return; }
+    var all = rawRows;
+    if (!all.length) { $('period').textContent = 'Belum ada data'; return; }
+
+    var excl = $('excl').checked;
+    var rows = all.filter(function (r) { return !(excl && r.date === EVENT); });
+    var dates = Array.from(new Set((excl ? rows : all).map(function (r) { return r.date; }))).sort();
+
+    var daily = dates.map(function (d) { var o = { date: d, total: 0, n: 0 }; LOCS.forEach(function (l) { o[l] = 0; }); return o; });
+    var byD = new Map(daily.map(function (o) { return [o.date, o]; }));
+    rows.forEach(function (r) { var o = byD.get(r.date); o[r.loc] += r.kg; o.total += r.kg; o.n += 1; });
+    var active = daily.filter(function (o) { return o.n > 0; });
+
+    var total = rows.reduce(function (s, r) { return s + r.kg; }, 0);
+    var locTot = LOCS.map(function (l) { return { loc: l, kg: rows.filter(function (r) { return r.loc === l; }).reduce(function (s, r) { return s + r.kg; }, 0) }; });
+
+    var mon = {}, monDays = {}, yr = {}, yrDays = {};
+    rows.forEach(function (r) { var k = r.date.slice(0, 7), y = r.date.slice(0, 4); mon[k] = (mon[k] || 0) + r.kg; yr[y] = (yr[y] || 0) + r.kg; });
+    active.forEach(function (o) { var k = o.date.slice(0, 7), y = o.date.slice(0, 4); monDays[k] = (monDays[k] || 0) + 1; yrDays[y] = (yrDays[y] || 0) + 1; });
+    var mk = Object.keys(mon).sort();
+    var yk = Object.keys(yr).sort();
+
+    $('period').textContent = dl(dates[0]) + ' – ' + dl(dates[dates.length - 1]) + ' · ' + active.length + ' hari tercatat · total ' + fk(total) + ' kg' + (excl ? ' · tanpa kegiatan 5 Des' : '');
+
+    // Legenda
+    $('leg').replaceChildren();
+    var lg = d3.select('#leg').selectAll('span').data(LOCS).join('span');
+    lg.append('i').style('background', function (d) { return COL[d]; });
+    lg.append('span').text(function (d) { return SHORT[d]; });
+
+    // Harian: batang bertumpuk
+    var el = $('daily'); el.replaceChildren();
+    var W = Math.max(320, el.clientWidth), H = 290, m = { t: 14, r: 8, b: 30, l: 46 };
+    var svg = d3.select(el).append('svg').attr('viewBox', '0 0 ' + W + ' ' + H);
+    var x = d3.scaleBand().domain(dates).range([m.l, W - m.r]).padding(0.28);
+    var y = d3.scaleLinear().domain([0, d3.max(daily, function (o) { return o.total; }) || 1]).nice().range([H - m.b, m.t]);
+    svg.append('g').attr('class', 'axis').attr('transform', 'translate(' + m.l + ',0)')
+      .call(d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)))
+      .call(function (g) { g.select('.domain').remove(); });
+    svg.append('g').attr('class', 'axis').attr('transform', 'translate(0,' + (H - m.b) + ')')
+      .call(d3.axisBottom(x).tickValues(dates.filter(function (_, i) { return i % 2 === 0; }))
+        .tickFormat(function (d) { var p = d.split('-'); return (+p[2]) + ' ' + MN[+p[1] - 1]; }).tickSize(0))
+      .call(function (g) { g.select('.domain').remove(); });
+    var stk = d3.stack().keys(LOCS)(daily);
+    svg.append('g').selectAll('g').data(stk).join('g').attr('fill', function (s) { return COL[s.key]; })
+      .selectAll('rect').data(function (s) { return s; }).join('rect')
+      .attr('x', function (d) { return x(d.data.date); }).attr('width', x.bandwidth())
+      .attr('y', function (d) { return y(d[1]); })
+      .attr('height', function (d) { return Math.max(0, y(d[0]) - y(d[1])); })
+      .attr('rx', 3)
+      .on('mousemove', function (e, d) {
+        var o = d.data;
+        tip(e, [dl(o.date)].concat(LOCS.map(function (l) { return SHORT[l] + ': ' + fk(o[l]) + ' kg'; }), ['Total: ' + fk(o.total) + ' kg']));
+      })
+      .on('mouseleave', hide);
+
+    // Bulanan
+    var mel = $('monthly'); mel.replaceChildren();
+    var W2 = Math.max(260, mel.clientWidth), H2 = 240, m2 = { t: 26, r: 10, b: 52, l: 10 };
+    var s2 = d3.select(mel).append('svg').attr('viewBox', '0 0 ' + W2 + ' ' + H2);
+    var x2 = d3.scaleBand().domain(mk).range([m2.l, W2 - m2.r]).padding(0.38);
+    var y2 = d3.scaleLinear().domain([0, (d3.max(mk, function (q) { return mon[q]; }) || 1) * 1.15]).range([H2 - m2.b, m2.t]);
+    s2.selectAll('rect').data(mk).join('rect')
+      .attr('x', function (q) { return x2(q); }).attr('width', x2.bandwidth())
+      .attr('y', function (q) { return y2(mon[q]); }).attr('height', function (q) { return y2(0) - y2(mon[q]); })
+      .attr('rx', 6).attr('fill', function (q, i) { return i === mk.length - 1 ? '#2dd4bf' : '#1f6f66'; })
+      .on('mousemove', function (e, q) { tip(e, [mlabel(q), 'Total: ' + fk(mon[q]) + ' kg', 'Hari tercatat: ' + monDays[q] + ' · rata-rata ' + fk(mon[q] / monDays[q]) + ' kg/hari']); })
+      .on('mouseleave', hide);
+    s2.selectAll('.vl').data(mk).join('text')
+      .attr('x', function (q) { return x2(q) + x2.bandwidth() / 2; }).attr('y', function (q) { return y2(mon[q]) - 8; })
+      .attr('text-anchor', 'middle').attr('fill', '#e6f0ea').attr('font-size', 15).attr('font-weight', 700)
+      .text(function (q) { return fk(mon[q]) + ' kg'; });
+    s2.selectAll('.ml').data(mk).join('text')
+      .attr('x', function (q) { return x2(q) + x2.bandwidth() / 2; }).attr('y', H2 - m2.b + 20)
+      .attr('text-anchor', 'middle').attr('fill', '#cfe6dc').attr('font-size', 12).text(mlabel);
+    s2.selectAll('.ma').data(mk).join('text')
+      .attr('x', function (q) { return x2(q) + x2.bandwidth() / 2; }).attr('y', H2 - m2.b + 38)
+      .attr('text-anchor', 'middle').attr('fill', '#8fb3a6').attr('font-size', 11)
+      .text(function (q) { return fk(mon[q] / monDays[q]) + ' kg/hari'; });
+
+    // Tahunan
+    var yel = $('yearly'); yel.replaceChildren();
+    var W4 = Math.max(260, yel.clientWidth), H4 = 200, m4 = { t: 26, r: 10, b: 34, l: 10 };
+    var s4 = d3.select(yel).append('svg').attr('viewBox', '0 0 ' + W4 + ' ' + H4);
+    var x4 = d3.scaleBand().domain(yk).range([m4.l, W4 - m4.r]).padding(0.5);
+    var y4 = d3.scaleLinear().domain([0, (d3.max(yk, function (q) { return yr[q]; }) || 1) * 1.15]).range([H4 - m4.b, m4.t]);
+    s4.selectAll('rect').data(yk).join('rect')
+      .attr('x', function (q) { return x4(q); }).attr('width', x4.bandwidth())
+      .attr('y', function (q) { return y4(yr[q]); }).attr('height', function (q) { return y4(0) - y4(yr[q]); })
+      .attr('rx', 6).attr('fill', '#2dd4bf')
+      .on('mousemove', function (e, q) { tip(e, [q, 'Total: ' + fk(yr[q]) + ' kg', 'Hari tercatat: ' + yrDays[q] + ' · rata-rata ' + fk(yr[q] / yrDays[q]) + ' kg/hari']); })
+      .on('mouseleave', hide);
+    s4.selectAll('.vl').data(yk).join('text')
+      .attr('x', function (q) { return x4(q) + x4.bandwidth() / 2; }).attr('y', function (q) { return y4(yr[q]) - 8; })
+      .attr('text-anchor', 'middle').attr('fill', '#e6f0ea').attr('font-size', 15).attr('font-weight', 700)
+      .text(function (q) { return fk(yr[q]) + ' kg'; });
+    s4.selectAll('.yl').data(yk).join('text')
+      .attr('x', function (q) { return x4(q) + x4.bandwidth() / 2; }).attr('y', H4 - 10)
+      .attr('text-anchor', 'middle').attr('fill', '#cfe6dc').attr('font-size', 12).text(function (q) { return q; });
+
+    // Donat per lokasi
+    var dn = $('donut'); dn.replaceChildren();
+    var W3 = Math.max(200, dn.clientWidth), S = Math.min(W3, 210), R = S / 2;
+    var s3 = d3.select(dn).append('svg').attr('viewBox', '0 0 ' + W3 + ' ' + S);
+    var g3 = s3.append('g').attr('transform', 'translate(' + W3 / 2 + ',' + R + ')');
+    var arc = d3.arc().innerRadius(R * 0.62).outerRadius(R * 0.92).cornerRadius(5).padAngle(0.02);
+    var pie = d3.pie().value(function (d) { return d.kg; }).sort(null)(locTot);
+    g3.selectAll('path').data(pie).join('path').attr('d', arc)
+      .attr('fill', function (d) { return COL[d.data.loc]; })
+      .on('mousemove', function (e, d) { tip(e, [SHORT[d.data.loc], fk(d.data.kg) + ' kg · ' + fk(100 * d.data.kg / total, 1) + '%']); })
+      .on('mouseleave', hide);
+    g3.append('text').attr('text-anchor', 'middle').attr('y', -2).attr('fill', '#e6f0ea').attr('font-size', 22).attr('font-weight', 700).text(fk(total, 0));
+    g3.append('text').attr('text-anchor', 'middle').attr('y', 18).attr('fill', '#8fb3a6').attr('font-size', 11).text('kg total');
+
+    $('locs').replaceChildren();
+    var lo = d3.select('#locs').selectAll('.lr').data(locTot).join('div').attr('class', 'lr');
+    var lname = lo.append('span');
+    lname.append('i').style('background', function (d) { return COL[d.loc]; });
+    lname.append('span').text(function (d) { return SHORT[d.loc]; });
+    lo.append('b').text(function (d) { return fk(d.kg) + ' kg · ' + fk(100 * d.kg / total, 0) + '%'; });
+
+    // Tabel harian, terbaru di atas
+    var tel = $('tbl'); tel.replaceChildren();
+    var cum = 0, cumArr = daily.map(function (o) { cum += o.total; return cum; });
+    var tb = d3.select(tel).append('table');
+    tb.append('thead').append('tr').selectAll('th')
+      .data(['Tanggal'].concat(LOCS.map(function (l) { return SHORT[l]; }), ['Total (kg)', 'Kumulatif (kg)']))
+      .join('th').text(function (d) { return d; });
+    var trs = tb.append('tbody').selectAll('tr')
+      .data(daily.map(function (o, i) { return { o: o, cum: cumArr[i] }; }).reverse())
+      .join('tr')
+      .attr('class', function (d) { return d.o.date === EVENT && !excl ? 'hl' : (d.o.n === 0 ? 'zero' : ''); });
+    trs.append('td').text(function (d) { return dl(d.o.date); });
+    LOCS.forEach(function (l) { trs.append('td').text(function (d) { return d.o[l] > 0 ? fk(d.o[l]) : '–'; }); });
+    trs.append('td').text(function (d) { return d.o.n ? fk(d.o.total) : '–'; });
+    trs.append('td').text(function (d) { return fk(d.cum); });
+  }
+
+  // ---- Ambil data dari Apps Script (code.gs) ----
+  function onData(res) {
+    rawRows = (res.rows || []).filter(function (r) { return r.date && r.loc && isFinite(r.kg); });
+    loadError = null;
+    if (res.logo) { var img = $('logo'); img.src = res.logo; img.style.display = 'block'; }
+    render();
+    setStatus('Terakhir diperbarui ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }));
+  }
+  function onError(err) {
+    loadError = 'Gagal memuat data (' + (err && err.message ? err.message : err) + ').';
+    render();
+  }
+  function load() {
+    google.script.run.withSuccessHandler(onData).withFailureHandler(onError).getData();
+  }
+
+  $('excl').addEventListener('change', render);
+  window.addEventListener('resize', render);
+  load();
+  setInterval(load, REFRESH_MS);
+})();
+</script>
+</body>
+</html>
